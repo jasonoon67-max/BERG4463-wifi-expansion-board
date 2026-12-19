@@ -27,6 +27,7 @@
 #include "wifi_join.h"
 #include "wifi_secrets.h"
 #include "temp_sensor.h"
+#include "wifi_sock.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -130,6 +131,14 @@ int main(void)
       printf("temp = %ld.%02ld C\r\n", (long)(t / 100), (long)labs(t % 100));
   else
       printf("temp read failed\r\n");
+
+  wifi_sock_init();
+  int sock = -1;
+  if (wifi_is_up()) {
+      wifi_status_t sr = wifi_sock_open(SERVER_IP, SERVER_PORT, &sock);
+      printf("sock open -> %d, id = %d\r\n", sr, sock);
+  }
+  uint32_t last_send = HAL_GetTick();
   /* USER CODE END 2 */
 
   /* Infinite loop */
@@ -139,8 +148,22 @@ int main(void)
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
-    wifi_poll();
-  }
+	    /* USER CODE BEGIN 3 */
+	    wifi_poll();
+	    wifi_sock_service();
+
+	    if (sock >= 0 && (HAL_GetTick() - last_send) >= 3000) {
+	        last_send = HAL_GetTick();
+	        int32_t tc;
+	        if (temp_read_cdeg(&tc)) {
+	            char msg[48];
+	            int n = snprintf(msg, sizeof msg, "temp=%ld.%02ld C\n",
+	                             (long)(tc / 100), (long)labs(tc % 100));
+	            wifi_status_t ss = wifi_sock_send(sock, msg, (uint16_t)n);
+	            printf("send -> %d: %s", ss, msg);
+	        }
+	    }
+	  }
   /* USER CODE END 3 */
 }
 

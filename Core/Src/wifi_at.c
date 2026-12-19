@@ -12,6 +12,7 @@ static uint16_t line_len;
 static volatile int      final_pending;   /* got OK or ERROR */
 static wifi_status_t     final_status;
 static uint32_t          wind_count;
+static wifi_rsp_hook_t rsp_hook;
 
 void wifi_at_init(UART_HandleTypeDef *huart) { wifi_huart = huart; }
 
@@ -33,6 +34,7 @@ static void handle_line(const char *s)
         final_status = WIFI_ERR_MODULE; final_pending = 1;
         printf("[ERR] %s\r\n", s);
     } else {                                           /* command output / echo */
+        if (rsp_hook && rsp_hook(s)) return;           /* a module above took it */
         printf("[rsp] %s\r\n", s);
     }
 }
@@ -94,4 +96,12 @@ wifi_status_t wifi_reset(uint32_t timeout_ms)
     for (int i = 0; i < 5; i++)          /* prove the module answers AT */
         if (wifi_cmd("AT", 500) == WIFI_OK) return WIFI_OK;
     return WIFI_ERR_TIMEOUT;
+}
+
+void wifi_set_rsp_hook(wifi_rsp_hook_t cb) { rsp_hook = cb; }
+
+wifi_status_t wifi_send_raw(const void *data, uint16_t len)
+{
+    return (HAL_UART_Transmit(wifi_huart, (uint8_t *)data, len, 200) == HAL_OK)
+           ? WIFI_OK : WIFI_ERR_TX;
 }

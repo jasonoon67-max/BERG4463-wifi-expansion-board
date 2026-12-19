@@ -2,6 +2,7 @@
 #include <string.h>
 #include "main.h"
 #include "wifi_join.h"
+#include "wifi_sock.h"
 
 static volatile bool up, failed;
 static char ip[16];
@@ -9,6 +10,7 @@ static char ip[16];
 /* Strong version of the weak hook in wifi_at.c: tracks link state */
 void wifi_on_event(int id, const char *text)
 {
+    wifi_sock_on_wind(id, text);
     printf("[WIND %d] %s\r\n", id, text);
     switch (id) {
     case 24: {                         /* "WiFi Up:<ip>" */
