@@ -1,0 +1,10 @@
+# Wi-Fi credentials, never commit
+Core/Inc/wifi_secrets.h
+
+# Build output (the brief says no Debug/ folder)
+Debug/
+Release/
+
+# IDE junk
+.settings/
+*.launch
