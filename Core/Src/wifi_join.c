@@ -50,8 +50,8 @@ wifi_status_t wifi_join(const char *ssid, const char *pass, uint32_t timeout_ms)
     if ((s = wifi_cmd("AT+S.SCFG=ip_use_dhcp,1", 2000)))    return s;
     if ((s = set("AT+S.SSIDTXT=%s", ssid)))                 return s;
     if ((s = set("AT+S.SCFG=wifi_wpa_psk_text,%s", pass)))  return s;
+    if ((s = wifi_cmd("AT+S.SCFG=ip_use_httpd,1", 2000))) 	return s;
     if ((s = wifi_cmd("AT&W", 3000)))                       return s;
-
     up = false; failed = false; ip[0] = 0;
 
     uint32_t t0 = HAL_GetTick();

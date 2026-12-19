@@ -29,6 +29,7 @@
 #include "temp_sensor.h"
 #include "wifi_sock.h"
 #include "wifi_link.h"
+#include "wifi_app.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -144,11 +145,11 @@ int main(void)
   {
     /* USER CODE END WHILE */
 
-    /* USER CODE BEGIN 3 */
 	    /* USER CODE BEGIN 3 */
 	    wifi_poll();
 	    wifi_sock_service();
 	    wifi_link_service();
+	    wifi_app_service();
 
 	    if (wifi_link_ready() && (HAL_GetTick() - last_send) >= 3000) {
 	        last_send = HAL_GetTick();
@@ -163,7 +164,7 @@ int main(void)
 	        }
 	    }
 	  }
-  /* USER CODE END 3 */
+	  /* USER CODE END 3 */
 }
 
 /**

@@ -4,6 +4,7 @@
 #include "wifi_sock.h"
 #include <stdbool.h>
 
+__weak int wifi_app_on_line(const char *s) { (void)s; return 0; }
 enum { CAP_NONE, CAP_ID, CAP_DATA };
 
 static volatile int cap = CAP_NONE;
@@ -24,7 +25,7 @@ static int on_rsp(const char *s)
         printf("[sock rx] %s\r\n", s);
         return 1;
     }
-    return 0;
+    return wifi_app_on_line(s);      /* lines typed into the module's web page */
 }
 
 void wifi_sock_init(void) { wifi_set_rsp_hook(on_rsp); }
