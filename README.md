@@ -1,7 +1,6 @@
 # BERG 4463 Microcontroller Technology – Reviving a Legacy Wi-Fi Expansion Board
 
 **Group:**
-
 | Member | Matric no. |
 |---|---|
 | Oon Jason | B122410200 |
@@ -15,7 +14,6 @@ No X-CUBE-WIFI1, Mbed or other complete Wi-Fi stack is used, and the module firm
 Board-specific parts are limited to the CubeMX `.ioc`, the clock set-up and the pin/ADC definitions.
 
 ## Tier reached: 3
-
 | Tier | Requirement | Result |
 |---|---|---|
 | 1 | GPIO reset, boot messages, AT answers, join the AP, get an IP | Working |
@@ -23,7 +21,6 @@ Board-specific parts are limited to the CubeMX `.ioc`, the clock set-up and the 
 | 3 | Automatic recovery + complete app (LED and button from a browser via the module's web server) | Working – see "Tier 3 testing" |
 
 ## Pin map
-
 | Function | Pin | Detail |
 |---|---|---|
 | Wi-Fi UART TX | PA9 | USART1_TX, AF7 |
@@ -42,7 +39,6 @@ Board-specific parts are limited to the CubeMX `.ioc`, the clock set-up and the 
   uses the Nucleo's **LD2** and **B1**.
 
 ## Source structure
-
 | File | Role |
 |---|---|
 | `Core/Src/wifi_uart.c` | USART1 DMA circular receive with idle-line event (`HAL_UARTEx_ReceiveToIdle_DMA`), 1024-byte buffer, overflow and error counters |
@@ -61,9 +57,10 @@ Design notes:
   because the callback runs inside `wifi_poll`, which `wifi_wait_response` also calls.
 - After a reset with a saved password the module needs about 10-12 s (`WIND 46 Crunching PSK`) and does not answer `AT`,
   so `wifi_join` tolerates the probe timeout and waits for `WIND 24`.
+- The supervisor in `wifi_link.c` is a small state machine (wait for link, open socket, running). It re-opens the
+  socket as soon as Wi-Fi is back and forces a full re-join if there is no Wi-Fi for 45 s.
 
 ## Build and run
-
 1. Open the project in STM32CubeIDE and build.
 2. Copy `Core/Inc/wifi_secrets.h.example` to `Core/Inc/wifi_secrets.h` and fill in your SSID, password,
    the PC's IPv4 address (`SERVER_IP`) and `SERVER_PORT 5000`. `wifi_secrets.h` is git-ignored and is never committed.
@@ -75,8 +72,7 @@ Design notes:
 The module is 2.4 GHz only, and `SERVER_IP` must be the PC's address on the same network the board joins.
 
 ## Evidence (serial log)
-
-**Tier 1 – join (lab AP, module IP 192.168.0.50, join time 10.6–13.1 s over several runs):**
+**Tier 1 – join (lab AP, module IP 192.168.0.50, join time 9–13 s over several runs):**
 ```
 [WIND 1] Poweron (160129-c5bf5ce-SPWF01S)
 [WIND 0] Console active
@@ -109,37 +105,61 @@ send -> 0: temp=38.85 C
 ```
 The listener shows a new `connected` and the readings resume.
 
-**Tier 3 – no Wi-Fi for 45 s, full re-join (phone hotspot used as AP):**
+**Tier 3 – access point switched off and on (phone hotspot as AP, PC and board on the same hotspot), excerpt:**
 ```
+[WIND 41] WiFi Disassociation:1
+[WIND 40] WiFi Deauthentication:1
+[link] lost (wifi up = 0) -> waiting for Wi-Fi
 [WIND 21] WiFi Scanning
 [WIND 35] WiFi Scan Complete (0x0)
 [link] no Wi-Fi for 45000 ms -> full re-join
+[WIND 1] Poweron (160129-c5bf5ce-SPWF01S)
 [WIND 24] WiFi Up:10.89.170.77
-join wait: 8675 ms
+join wait: 9271 ms
 [link] re-join -> 0
 [app] page update -> 0
+[link] Wi-Fi is back, ip = 10.89.170.77
+[link] sock open -> 0, id = 0
+send -> 0: temp=39.50 C
+[sock rx] ACK temp=39.50 C
 ```
+The listener printed `closed: (...)` when the link died, then `connected: (...)` and `rx: temp=...` again after recovery.
+No reset or re-flash was done by hand.
+
+**Access-point-off runs (screen recordings, same behaviour each time):**
+| Run | Hotspot off for | Full re-join `join wait` | Result |
+|---|---|---|---|
+| 1 | about 100 s | 59.8 s | socket reopened, readings resumed |
+| 2 | about 90 s | 40.0 s | socket reopened, readings resumed |
+| 3 | about 45 s | 9.3 s | socket reopened, readings resumed |
 
 **Tier 3 – web app:** the log shows `[app] B1 pressed` / `released`, `[app] LD2 ON` / `OFF` and `[app] page update -> 0`
-while the temperature socket keeps running.
+while the temperature socket keeps running. Typing `LED_ON` / `LED_OFF` into `/output_demo.html` was seen to switch
+LD2 on the Nucleo board on and off.
 
 ## Tier 3 testing
-
 - Socket loss: tested, recovers automatically (new connection on the listener).
-- Wi-Fi unavailable for more than 45 s: tested, the board re-joins by itself once the AP returns.
-- Web app (LED and button): tested through the log.
-- Access point switched off and on with the full app running: <<add result of the final live test here>>.
+- Access point switched off and on with the full app running: tested three times (about 45 s, 90 s and 100 s off).
+  Each time the module reported the loss, the supervisor waited 45 s, re-joined, re-opened the socket and the
+  readings resumed, with no manual reset.
+- Web app (LED and button): tested through the log (`B1 pressed/released`, `LD2 ON/OFF`, `page update -> 0`) and
+  by watching LD2 follow `LED_ON` / `LED_OFF`.
+- Short outage (about 30 s, where the module may re-join by itself without a reset): <<result>>.
+- Web page after recovery (`button.html` reloads, B1 state shown, `LED_ON` / `LED_OFF` switch LD2): <<result>>.
 
 ## Known limitations
-
 - A TCP send returning status 0 only means the module buffered the bytes. Readings sent while the link is dead
   are lost (about 7 readings in one test) until the supervisor detects the loss.
-- The module did not always report a Wi-Fi loss (no `WIND 30/33/40/41`); the supervisor then relies on the socket
-  close event and the 45 s fallback.
+- Loss detection depends on the module's events. In one run it only reported a socket close (`WIND 58`, `wifi up = 1`);
+  in other runs it reported disassociation and deauthentication (`WIND 41` / `40`). The supervisor handles both, plus the
+  45 s full re-join fallback, but detection can lag by several seconds.
+- In the long-outage runs the module kept scanning but did not re-join before the 45 s fallback fired, so recovery
+  from a long outage takes at least 45 s plus a join (about 10 s) once the AP is back.
+- After a full re-join the supervisor prints `ERROR: Illegal Socket ID` once: it tries to close the old socket on a
+  module that has just been reset. The message is harmless and the socket opens normally afterwards.
 - Credentials are configured at build time in `wifi_secrets.h`.
 
 ## AI use declaration
-
 AI (Claude, by Anthropic) was used as a tutor and coding assistant for: reading the datasheets and the SPWF01SA
 manual (UM1695), planning the driver structure, drafting and debugging C and Python code, and drafting this README.
 All AI-assisted code was built and tested on the hardware by the group, and every member can explain every line.
