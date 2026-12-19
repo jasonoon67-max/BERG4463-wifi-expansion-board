@@ -5,6 +5,7 @@
 |---|---|
 | Oon Jason | B122410200 |
 | Alex Lau Ked Hou | B122410175 |
+| <<Member 3 name>> | <<Member 3 matric no.>> |
 
 A from-scratch UART + AT-command driver (STM32 HAL, STM32CubeIDE) that revives an
 **X-NUCLEO-IDW01M1** (SPWF01SA module, firmware 160129-c5bf5ce) on a **NUCLEO-F411RE**.
@@ -36,7 +37,8 @@ Board-specific parts are limited to the CubeMX `.ioc`, the clock set-up and the 
 - Jumpers: JP2 open, JP3 and JP4 at 1-2.
 - Clock: 100 MHz (HSE bypass from the ST-LINK 8 MHz MCO, PLL, APB1 /2, APB2 /1), board revision MB1136 C-04.
 - The expansion board's own LEDs and SW2 are wired to the module's GPIOs, not to the STM32, so the web app
-  uses the Nucleo's **LD2** and **B1**.
+  uses the Nucleo's **LD2** and **B1**. The expansion board's blue LED2 is the module's own "running" indicator
+  (UM1975), not driven by our code, so it does not follow `LED_ON` / `LED_OFF`.
 
 ## Source structure
 | File | Role |
@@ -144,10 +146,17 @@ LD2 on the Nucleo board on and off.
   readings resumed, with no manual reset.
 - Web app (LED and button): tested through the log (`B1 pressed/released`, `LD2 ON/OFF`, `page update -> 0`) and
   by watching LD2 follow `LED_ON` / `LED_OFF`.
-- Short outage (about 30 s, where the module may re-join by itself without a reset): <<result>>.
-- Web page after recovery (`button.html` reloads, B1 state shown, `LED_ON` / `LED_OFF` switch LD2): <<result>>.
+- Outages shorter than 45 s: not separately tested. By design the supervisor waits for the module to re-join by itself,
+  and only forces a full re-join if there is still no Wi-Fi after 45 s.
+- LED control across an outage: `LED_ON` switched the Nucleo's LD2 on. While the board was offline, `LED_OFF` had no
+  effect (LD2 stayed on). After the board reconnected, LD2 turned off.
+- After the board reconnected, LED control worked as before: `LED_ON` switched LD2 on and `LED_OFF` switched it off.
+- `button.html` (viewed in a browser at the module's address) showed "Button B1: PRESSED" while B1 was held and
+  "released" afterwards, with "LED LD2: ON" while LD2 was on, matching the log (`B1 pressed` / `released`,
+  `page update -> 0`).
 
 ## Known limitations
+
 - A TCP send returning status 0 only means the module buffered the bytes. Readings sent while the link is dead
   are lost (about 7 readings in one test) until the supervisor detects the loss.
 - Loss detection depends on the module's events. In one run it only reported a socket close (`WIND 58`, `wifi up = 1`);
@@ -160,6 +169,7 @@ LD2 on the Nucleo board on and off.
 - Credentials are configured at build time in `wifi_secrets.h`.
 
 ## AI use declaration
+
 AI (Claude, by Anthropic) was used as a tutor and coding assistant for: reading the datasheets and the SPWF01SA
 manual (UM1695), planning the driver structure, drafting and debugging C and Python code, and drafting this README.
 All AI-assisted code was built and tested on the hardware by the group, and every member can explain every line.
