@@ -1,6 +1,7 @@
 # BERG 4463 Microcontroller Technology – Reviving a Legacy Wi-Fi Expansion Board
 
 **Group:**
+
 | Member | Matric no. |
 |---|---|
 | Oon Jason | B122410200 |
@@ -116,7 +117,7 @@ The listener shows a new `connected` and the readings resume.
 [link] no Wi-Fi for 45000 ms -> full re-join
 [WIND 1] Poweron (160129-c5bf5ce-SPWF01S)
 [WIND 24] WiFi Up:10.89.170.77
-join wait: 9271 ms
+join wait: 9171 ms
 [link] re-join -> 0
 [app] page update -> 0
 [link] Wi-Fi is back, ip = 10.89.170.77
@@ -132,7 +133,12 @@ No reset or re-flash was done by hand.
 |---|---|---|---|
 | 1 | about 100 s | 59.8 s | socket reopened, readings resumed |
 | 2 | about 90 s | 40.0 s | socket reopened, readings resumed |
-| 3 | about 45 s | 9.3 s | socket reopened, readings resumed |
+| 3 | about 45 s | 9.2 s | socket reopened, readings resumed |
+
+Screenshots are in the `docs/` folder:
+- `docs/tier3_recovery_log.png` – serial log of the access-point-off recovery (loss, 45 s wait, re-join, socket reopened, readings resumed)
+- `docs/tier3_button_pressed.png` – browser showing `button.html` with "Button B1: PRESSED" next to the serial log
+- `docs/tier2_listener.png` – PC listener receiving the temperature readings
 
 **Tier 3 – web app:** the log shows `[app] B1 pressed` / `released`, `[app] LD2 ON` / `OFF` and `[app] page update -> 0`
 while the temperature socket keeps running. Typing `LED_ON` / `LED_OFF` into `/output_demo.html` was seen to switch
@@ -155,7 +161,6 @@ LD2 on the Nucleo board on and off.
   `page update -> 0`).
 
 ## Known limitations
-
 - A TCP send returning status 0 only means the module buffered the bytes. Readings sent while the link is dead
   are lost (about 7 readings in one test) until the supervisor detects the loss.
 - Loss detection depends on the module's events. In one run it only reported a socket close (`WIND 58`, `wifi up = 1`);
@@ -168,7 +173,6 @@ LD2 on the Nucleo board on and off.
 - Credentials are configured at build time in `wifi_secrets.h`.
 
 ## AI use declaration
-
 AI (Claude, by Anthropic) was used as a tutor and coding assistant for: reading the datasheets and the SPWF01SA
 manual (UM1695), planning the driver structure, drafting and debugging C and Python code, and drafting this README.
 All AI-assisted code was built and tested on the hardware by the group, and every member can explain every line.
