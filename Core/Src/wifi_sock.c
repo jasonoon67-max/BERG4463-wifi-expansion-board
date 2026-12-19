@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "wifi_sock.h"
+#include <stdbool.h>
 
 enum { CAP_NONE, CAP_ID, CAP_DATA };
 
@@ -9,6 +10,7 @@ static volatile int cap = CAP_NONE;
 static volatile int cap_id = -1;
 static volatile int pend_id = -1;
 static volatile int pend_len;
+static volatile bool closed_flag;
 
 /* Called by the AT layer for lines that are not OK/ERROR/WIND */
 static int on_rsp(const char *s)
@@ -85,4 +87,12 @@ void wifi_sock_on_wind(int id, const char *text)
             pend_id = sk;
         }
     }
+    if (id == 58) closed_flag = true;        /* "Socket Closed:<id>" */
+}
+
+bool wifi_sock_take_closed(void)
+{
+    bool r = closed_flag;
+    closed_flag = false;
+    return r;
 }

@@ -4,7 +4,7 @@
 #include "wifi_join.h"
 #include "wifi_sock.h"
 
-static volatile bool up, failed;
+static volatile bool up, failed, reboot_seen;
 static char ip[16];
 
 /* Strong version of the weak hook in wifi_at.c: tracks link state */
@@ -13,19 +13,27 @@ void wifi_on_event(int id, const char *text)
     wifi_sock_on_wind(id, text);
     printf("[WIND %d] %s\r\n", id, text);
     switch (id) {
-    case 24: {                         /* "WiFi Up:<ip>" */
+    case 1:  up = false; reboot_seen = true; break;   /* Poweron: module rebooted */
+    case 24: {                                        /* "WiFi Up:<ip>" */
         const char *p = strchr(text, ':');
         if (p) { strncpy(ip, p + 1, sizeof ip - 1); ip[sizeof ip - 1] = 0; }
         up = true; failed = false;
         break; }
-    case 20: failed = true; break;     /* JOINFAILED */
+    case 20: failed = true; break;                    /* JOINFAILED */
     case 30: case 33: case 40: case 41:
-        up = false; break;             /* link lost (used in Tier 3) */
+        up = false; break;                            /* link lost */
     }
 }
 
 bool        wifi_is_up(void) { return up; }
 const char *wifi_ip(void)    { return ip; }
+
+bool wifi_take_reboot_flag(void)
+{
+    bool r = reboot_seen;
+    reboot_seen = false;
+    return r;
+}
 
 static wifi_status_t set(const char *fmt, const char *arg)
 {
@@ -46,15 +54,15 @@ wifi_status_t wifi_join(const char *ssid, const char *pass, uint32_t timeout_ms)
 
     up = false; failed = false; ip[0] = 0;
 
-       uint32_t t0 = HAL_GetTick();
-       s = wifi_reset(5000);
-       /* After a reset the module is busy crunching the PSK and ignores AT,
-          so a timeout from wifi_reset's AT probe is expected here. Only a
-          real failure should abort; the +WIND events decide the outcome. */
-       if (s != WIFI_OK && s != WIFI_ERR_TIMEOUT) return s;
+    uint32_t t0 = HAL_GetTick();
+    s = wifi_reset(5000);
+    /* After a reset the module is busy crunching the PSK and ignores AT,
+       so a timeout from wifi_reset's AT probe is expected here. */
+    if (s != WIFI_OK && s != WIFI_ERR_TIMEOUT) return s;
 
-       while (!up && !failed && (HAL_GetTick() - t0) < timeout_ms)
-           wifi_poll();
-       printf("join wait: %lu ms\r\n", (unsigned long)(HAL_GetTick() - t0));
-       return up ? WIFI_OK : (failed ? WIFI_ERR_MODULE : WIFI_ERR_TIMEOUT);
+    while (!up && !failed && (HAL_GetTick() - t0) < timeout_ms)
+        wifi_poll();
+    printf("join wait: %lu ms\r\n", (unsigned long)(HAL_GetTick() - t0));
+    reboot_seen = false;               /* the reboot above was ours, not a fault */
+    return up ? WIFI_OK : (failed ? WIFI_ERR_MODULE : WIFI_ERR_TIMEOUT);
 }
