@@ -5,7 +5,6 @@
 |---|---|
 | Oon Jason | B122410200 |
 | Alex Lau Ked Hou | B122410175 |
-| <<Member 3 name>> | <<Member 3 matric no.>> |
 
 A from-scratch UART + AT-command driver (STM32 HAL, STM32CubeIDE) that revives an
 **X-NUCLEO-IDW01M1** (SPWF01SA module, firmware 160129-c5bf5ce) on a **NUCLEO-F411RE**.
