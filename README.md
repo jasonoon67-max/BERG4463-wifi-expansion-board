@@ -1,7 +1,5 @@
 # BERG 4463 Microcontroller Technology – Reviving a Legacy Wi-Fi Expansion Board
 
-**Group:**
-
 | Member | Matric no. |
 |---|---|
 | Oon Jason | B122410200 |
@@ -11,10 +9,11 @@ A from-scratch UART + AT-command driver (STM32 HAL, STM32CubeIDE) that revives a
 **X-NUCLEO-IDW01M1** (SPWF01SA module, firmware 160129-c5bf5ce) on a **NUCLEO-F411RE**.
 No X-CUBE-WIFI1, Mbed or other complete Wi-Fi stack is used, and the module firmware was not updated.
 
-**Board note:** the brief names the NUCLEO-F303RE; this project uses the NUCLEO-F411RE.
+**Board note:** the brief names the NUCLEO-F303RE as an example and permits any STM32 Nucleo board; this project uses the NUCLEO-F411RE.
 Board-specific parts are limited to the CubeMX `.ioc`, the clock set-up and the pin/ADC definitions.
 
 ## Tier reached: 3
+
 | Tier | Requirement | Result |
 |---|---|---|
 | 1 | GPIO reset, boot messages, AT answers, join the AP, get an IP | Working |
@@ -22,6 +21,7 @@ Board-specific parts are limited to the CubeMX `.ioc`, the clock set-up and the 
 | 3 | Automatic recovery + complete app (LED and button from a browser via the module's web server) | Working – see "Tier 3 testing" |
 
 ## Pin map
+
 | Function | Pin | Detail |
 |---|---|---|
 | Wi-Fi UART TX | PA9 | USART1_TX, AF7 |
@@ -41,6 +41,7 @@ Board-specific parts are limited to the CubeMX `.ioc`, the clock set-up and the 
   (UM1975), not driven by our code, so it does not follow `LED_ON` / `LED_OFF`.
 
 ## Source structure
+
 | File | Role |
 |---|---|
 | `Core/Src/wifi_uart.c` | USART1 DMA circular receive with idle-line event (`HAL_UARTEx_ReceiveToIdle_DMA`), 1024-byte buffer, overflow and error counters |
@@ -63,6 +64,7 @@ Design notes:
   socket as soon as Wi-Fi is back and forces a full re-join if there is no Wi-Fi for 45 s.
 
 ## Build and run
+
 1. Open the project in STM32CubeIDE and build.
 2. Copy `Core/Inc/wifi_secrets.h.example` to `Core/Inc/wifi_secrets.h` and fill in your SSID, password,
    the PC's IPv4 address (`SERVER_IP`) and `SERVER_PORT 5000`. `wifi_secrets.h` is git-ignored and is never committed.
@@ -74,6 +76,7 @@ Design notes:
 The module is 2.4 GHz only, and `SERVER_IP` must be the PC's address on the same network the board joins.
 
 ## Evidence (serial log)
+
 **Tier 1 – join (lab AP, module IP 192.168.0.50, join time 9–13 s over several runs):**
 ```
 [WIND 1] Poweron (160129-c5bf5ce-SPWF01S)
@@ -129,6 +132,7 @@ The listener printed `closed: (...)` when the link died, then `connected: (...)`
 No reset or re-flash was done by hand.
 
 **Access-point-off runs (screen recordings, same behaviour each time):**
+
 | Run | Hotspot off for | Full re-join `join wait` | Result |
 |---|---|---|---|
 | 1 | about 100 s | 59.8 s | socket reopened, readings resumed |
@@ -145,6 +149,7 @@ while the temperature socket keeps running. Typing `LED_ON` / `LED_OFF` into `/o
 LD2 on the Nucleo board on and off.
 
 ## Tier 3 testing
+
 - Socket loss: tested, recovers automatically (new connection on the listener).
 - Access point switched off and on with the full app running: tested three times (about 45 s, 90 s and 100 s off).
   Each time the module reported the loss, the supervisor waited 45 s, re-joined, re-opened the socket and the
@@ -161,6 +166,7 @@ LD2 on the Nucleo board on and off.
   `page update -> 0`).
 
 ## Known limitations
+
 - A TCP send returning status 0 only means the module buffered the bytes. Readings sent while the link is dead
   are lost (about 7 readings in one test) until the supervisor detects the loss.
 - Loss detection depends on the module's events. In one run it only reported a socket close (`WIND 58`, `wifi up = 1`);
@@ -173,6 +179,7 @@ LD2 on the Nucleo board on and off.
 - Credentials are configured at build time in `wifi_secrets.h`.
 
 ## AI use declaration
+
 AI (Claude, by Anthropic) was used as a tutor and coding assistant for: reading the datasheets and the SPWF01SA
 manual (UM1695), planning the driver structure, drafting and debugging C and Python code, and drafting this README.
 All AI-assisted code was built and tested on the hardware by the group, and every member can explain every line.
